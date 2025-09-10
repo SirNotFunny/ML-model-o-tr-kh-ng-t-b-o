@@ -19,16 +19,13 @@ COLS = [
 LABELS = [
     "label"
 ]
-
-def x_data(csv_path=r"D:\UNI SOURCES\AI for cell impedance\featuresBasedForCountCellSig-jasmine\data\true_instance_featureExtraction.csv"):
+def x_data(csv_path=r"true_instance_featureExtraction.csv"):
     df = pd.read_csv(csv_path, usecols=COLS)
     df = df.apply(pd.to_numeric, errors="coerce").dropna().reset_index(drop=True)
-    x_data = df.values.astype(np.float32)
-    #weight = np.random.rand(9, 1, dtype=float)
-    #bias = np.random.rand(5116, 1, dtype=float)
+    x_data = df.values.astype(np.float32) 
     return x_data
 
-def y_data(csv_path=r"D:\UNI SOURCES\AI for cell impedance\featuresBasedForCountCellSig-jasmine\data\true_instance_featureExtraction.csv"):
+def y_data(csv_path=r"true_instance_featureExtraction.csv"):
     df = pd.read_csv(csv_path, usecols=LABELS)
     df = df.apply(pd.to_numeric, errors="coerce").dropna().reset_index(drop=True)
     y_data = df.values.astype(np.float32)
@@ -63,4 +60,5 @@ def SGD(x_data, y_data, eta = 0.1, batch_size = 1, weight, epochs=100):
 
 
 def reLu(result):
+
     return max(0,result)
