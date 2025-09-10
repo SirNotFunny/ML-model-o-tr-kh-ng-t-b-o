@@ -1,7 +1,6 @@
 import random
 import numpy as np
 import matplotlib.pyplot as plt
-import tensorflow as tf 
 import pandas as pd
 
 COLS = [
@@ -19,46 +18,66 @@ COLS = [
 LABELS = [
     "label"
 ]
-def x_data(csv_path=r"true_instance_featureExtraction.csv"):
-    df = pd.read_csv(csv_path, usecols=COLS)
+
+def x_data(csv_path=r"D:\UNI SOURCES\AI for cell impedance\featuresBasedForCountCellSig-jasmine\data\true_instance_featureExtraction.csv"):
+    df = pd.read_csv(csv_path, usecols=COLS + LABELS)
     df = df.apply(pd.to_numeric, errors="coerce").dropna().reset_index(drop=True)
-    x_data = df.values.astype(np.float32) 
+    x_data = df[COLS].values.astype(np.float32)
     return x_data
 
-def y_data(csv_path=r"true_instance_featureExtraction.csv"):
-    df = pd.read_csv(csv_path, usecols=LABELS)
+def y_data(csv_path=r"D:\UNI SOURCES\AI for cell impedance\featuresBasedForCountCellSig-jasmine\data\true_instance_featureExtraction.csv"):
+    df = pd.read_csv(csv_path, usecols=COLS + LABELS)
     df = df.apply(pd.to_numeric, errors="coerce").dropna().reset_index(drop=True)
-    y_data = df.values.astype(np.float32)
+    y_data = df[LABELS].values.astype(np.float32)
     return y_data
 
 def weight():
-    weight=np.random.rand(9,1)
-    return weight
+    return (np.random.randn(9, 1).astype(np.float32) * 0.01)
 
 def bias():
-    bias=np.random.rand(5116,1)
-    return bias
+    return np.float32(0.0)
 
 def Linear(x_data, weight, bias):
     return np.dot(x_data, weight) + bias
 
 def MSE(result, y_data):
-    temp = 0
-    n = len(y_data)
-    for i in range(n):
-        temp = temp + (y_data[i] - result[i])**2
-    return temp/n
+    return np.mean((y_data - result) ** 2)
 
-def SGD(x_data, y_data, eta = 0.1, batch_size = 1, weight, epochs=100):
+def SGD(x_data, y_data, weight, bias, epochs, eta=1e-3, batch_size=1, max_samples=None):
     m = len(x_data)
-    for epochs in range(epochs):
-        indices = np.random.permutation(m) #we sample random datas so that SGD doesnt run into local minimum
-        x_data, y_data = x_data[indices], y_data[indices]
-        for i in range(0, m, batch_size):
-            x_batch = x_data[i:i+batch_size]    #slicing data, the batch of x contains x[i] and x[i+1]
-            y_batch = y_data[i:i+batch_size]
+    for epoch in range(epochs):
+        indices = np.random.permutation(m)
+        if max_samples is not None and max_samples < m:
+            indices = indices[:max_samples]
+        x_epoch, y_epoch = x_data[indices], y_data[indices]
+        n = len(x_epoch)
 
+        for i in range(0, n, batch_size):
+            x_batch = x_epoch[i:i+batch_size]
+            y_batch = y_epoch[i:i+batch_size]
+            prediction = np.dot(x_batch, weight) + bias
+            loss = y_batch - prediction
+            B = len(x_batch)
+            grad_w = -(2.0 / B) * np.dot(x_batch.T, loss)
+            grad_b = -(2.0 / B) * np.sum(loss)
+            weight -= eta * grad_w
+            bias   -= eta * grad_b
 
-def reLu(result):
+        y_pred = np.dot(x_epoch, weight) + bias
+        mse = np.mean((y_epoch - y_pred) ** 2)
+        print(f"Epoch {epoch+1}/{epochs} - MSE: {mse:.6f}")
 
-    return max(0,result)
+    return weight, bias
+
+x = x_data()
+y = y_data()
+x = (x - x.mean(axis=0, keepdims=True)) / (x.std(axis=0, keepdims=True) + 1e-8) #standardize
+y_mean, y_std = y.mean(), y.std() + 1e-8
+y = (y - y_mean) / y_std
+w = weight()
+b = bias()
+epochs = 100
+forward = Linear(x, w, b)
+mse = MSE(forward, y)
+w, b = SGD(x, y, w, b, epochs, eta=1e-4, batch_size=1, max_samples=5000)
+print("Final MSE:", float(mse))
