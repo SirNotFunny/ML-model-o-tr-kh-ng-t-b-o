@@ -1,7 +1,13 @@
 import random
+import os
 import numpy as np
 import matplotlib.pyplot as plt
 import pandas as pd
+import csv
+
+save_path = r"D:\UNI SOURCES\AI for cell impedance\result weight and bias"
+
+os.makedirs(os.path.dirname(save_path), exist_ok=True)
 
 COLS = [
     "euclid_distance",
@@ -32,7 +38,7 @@ def y_data(csv_path=r"D:\UNI SOURCES\AI for cell impedance\featuresBasedForCount
     return y_data
 
 def weight():
-    return (np.random.randn(9, 1).astype(np.float32) * 0.01)
+    return (np.random.randn(9, 1).astype(np.float32))
 
 def bias():
     return np.float32(0.0)
@@ -43,41 +49,55 @@ def Linear(x_data, weight, bias):
 def MSE(result, y_data):
     return np.mean((y_data - result) ** 2)
 
+def reLu(z):
+    return np.maximum(z, 0)
+
 def SGD(x_data, y_data, weight, bias, epochs, eta=1e-3, batch_size=1, max_samples=None):
     m = len(x_data)
+    mse_list = []
     for epoch in range(epochs):
         indices = np.random.permutation(m)
         if max_samples is not None and max_samples < m:
             indices = indices[:max_samples]
         x_epoch, y_epoch = x_data[indices], y_data[indices]
         n = len(x_epoch)
-
         for i in range(0, n, batch_size):
             x_batch = x_epoch[i:i+batch_size]
             y_batch = y_epoch[i:i+batch_size]
-            prediction = np.dot(x_batch, weight) + bias
-            loss = y_batch - prediction
+            temp = np.dot(x_batch, weight) + bias                 #size = (B,1)
+            p = reLu(temp)                                  #size = (B,1)
+            err = (p - y_batch)                           # d/dp (derivative) of MSE: 2*(p - y) / 2 -> (p - y)
+            mask = (temp > 0).astype(x_batch.dtype)          # derivative of relu(z)
+            dL_dz = err * mask                         # derivative * derivative = derivative
             B = len(x_batch)
-            grad_w = -(2.0 / B) * np.dot(x_batch.T, loss)
-            grad_b = -(2.0 / B) * np.sum(loss)
+            grad_w = np.dot(x_batch.T, dL_dz) / B   #.T means transpose
+            grad_b = np.mean(dL_dz)
             weight -= eta * grad_w
             bias   -= eta * grad_b
-
-        y_pred = np.dot(x_epoch, weight) + bias
+        z_epoch = np.dot(x_epoch, weight) + bias 
+        y_pred = reLu(z_epoch)
         mse = np.mean((y_epoch - y_pred) ** 2)
+        mse_list.append(mse)
         print(f"Epoch {epoch+1}/{epochs} - MSE: {mse:.6f}")
-
-    return weight, bias
+    return weight, bias, mse, mse_list
 
 x = x_data()
 y = y_data()
-x = (x - x.mean(axis=0, keepdims=True)) / (x.std(axis=0, keepdims=True) + 1e-8) #standardize
-y_mean, y_std = y.mean(), y.std() + 1e-8
-y = (y - y_mean) / y_std
 w = weight()
 b = bias()
-epochs = 100
+mse_list = []
+epochs = 100 #run 100 times
 forward = Linear(x, w, b)
-mse = MSE(forward, y)
-w, b = SGD(x, y, w, b, epochs, eta=1e-4, batch_size=1, max_samples=5000)
-print("Final MSE:", float(mse))
+w, b, final_mse, mse_list = SGD(x, y, w, b, epochs, eta=1e-3, batch_size=1, max_samples=5000)
+print("Final MSE:", float(final_mse))
+print("Weight:", w)
+print("Bias:", b)
+
+# plot
+plt.figure(figsize=(8,5))
+plt.plot(range(1, len(mse_list)+1), mse_list, marker='o')
+plt.xlabel("Epoch")
+plt.ylabel("MSE")
+plt.title("MSE Progression ")
+plt.grid(True)
+plt.show()
